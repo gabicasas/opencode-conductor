@@ -1,4 +1,4 @@
-import type { Plugin } from "@opencode-ai/plugin";
+import { Plugin } from "@opencode/plugin";
 import * as fs from "fs";
 import * as path from "path";
 import ImplementPrompt from "./prompts/conductor/implement.json" with { type: "json" };
@@ -8,110 +8,123 @@ import ReviewPrompt from "./prompts/conductor/review.json" with { type: "json" }
 import SetupPrompt from "./prompts/conductor/setup.json" with { type: "json" };
 import StatusPrompt from "./prompts/conductor/status.json" with { type: "json" };
 
-export const MyPlugin: Plugin = async ({
-  project,
-  client,
-  $,
-  directory,
-  worktree,
-}) => {
-  // List all files and folders which are in conductor subfolder (.json and .md files only)
-  const conductorPath = path.join(directory, "conductor");
-  let files: string[] = [];
-  let fileHeirarchy = "";
-  let llmFiles = "";
-
-  const getFilesRecursively = (dir: string): string[] => {
-    let results: string[] = [];
-    if (!fs.existsSync(dir)) return results;
-    const list = fs.readdirSync(dir);
-    list.forEach((file) => {
-      const filePath = path.join(dir, file);
-      const stat = fs.statSync(filePath);
-      if (stat && stat.isDirectory()) {
-        results = results.concat(getFilesRecursively(filePath));
-      } else {
-        if (filePath.endsWith(".json") || filePath.endsWith(".md")) {
-          results.push(filePath);
-        }
-      }
-    });
-    return results;
-  };
-
-  if (fs.existsSync(conductorPath)) {
-    files = getFilesRecursively(conductorPath);
-    fileHeirarchy = files
-      .map((f) => path.relative(directory, f))
-      .join("\n                    ");
-    
-    // Concat them nicely for the LLM using <> tags
-    llmFiles = files
-      .map((f) => {
-        const content = fs.readFileSync(f, "utf-8");
-        const relPath = path.relative(directory, f);
-        return `<${f} path="${relPath}">\n${content}\n</${f}>`;
-      })
-      .join("\n\n");
+function getFilesRecursively(dir: string): string[] {
+  const results: string[] = [];
+  if (!fs.existsSync(dir)) return results;
+  for (const file of fs.readdirSync(dir)) {
+    const filePath = path.join(dir, file);
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) {
+      results.push(...getFilesRecursively(filePath));
+    } else if (filePath.endsWith(".json") || filePath.endsWith(".md")) {
+      results.push(filePath);
+    }
   }
+  return results;
+}
 
-  const isConductorSetup = () => {
-    const setupStatePath = path.join(conductorPath, "setup_state.json");
-    return fs.existsSync(setupStatePath);
-  };
+function getConductorEnvironment(directory: string) {
+  const conductorPath = path.join(directory, "conductor");
+  const files = fs.existsSync(conductorPath) ? getFilesRecursively(conductorPath) : [];
+  const fileHierarchy = files
+    .map((f) => path.relative(directory, f))
+    .join("\n                    ");
+  const setupOccurred = fs.existsSync(path.join(conductorPath, "setup_state.json"));
+  return { fileHierarchy, setupOccurred };
+}
 
-  // @note read setup json file and write a utility function which will determine if setup has occured within the project yet
-  const setupOccurred = isConductorSetup();
+function injectUserArgs(template: string, rawArgs: string): string {
+  const userArgs = rawArgs.trim();
+  if (template.includes("{{args}}")) {
+    return template.replaceAll("{{args}}", userArgs);
+  }
+  return userArgs ? `${template}\n\n${userArgs}` : template;
+}
 
-  return {
-    config: async (_config) => {
-      _config.command = {
-        ..._config.command,
-        "conductor:implement": {
-          template: ImplementPrompt.prompt + `
+export const MyPlugin = Plugin.define({
+  id: "opencode-conductor",
+  async setup(ctx) {
+    const directory = ctx.location.directory;
+
+    const commands: Array<{
+      name: string;
+      description: string;
+      buildTemplate: () => string;
+    }> = [
+      {
+        name: "conductor:implement",
+        description: ImplementPrompt.description,
+        buildTemplate: () => {
+          const { fileHierarchy, setupOccurred } = getConductorEnvironment(directory);
+          return (
+            ImplementPrompt.prompt +
+            `
             Environment Details: 
               - Directory: ${directory}
               - Conductor Setup: ${setupOccurred}
               - Current Conductor Files (Location: ${directory}/conductor)
                   File Tree:
-                    ${fileHeirarchy}
-          `,
-          description: ImplementPrompt.description,
+                    ${fileHierarchy}
+          `
+          );
         },
-        "conductor:newTrack": {
-          template: NewTrackPrompt.prompt,
-          description: NewTrackPrompt.description,
-        },
-        "conductor:revert": {
-          template: RevertPrompt.prompt,
-          description: RevertPrompt.description,
-        },
-        "conductor:review": {
-          template: ReviewPrompt.prompt + `
+      },
+      {
+        name: "conductor:newTrack",
+        description: NewTrackPrompt.description,
+        buildTemplate: () => NewTrackPrompt.prompt,
+      },
+      {
+        name: "conductor:revert",
+        description: RevertPrompt.description,
+        buildTemplate: () => RevertPrompt.prompt,
+      },
+      {
+        name: "conductor:review",
+        description: ReviewPrompt.description,
+        buildTemplate: () => {
+          const { fileHierarchy, setupOccurred } = getConductorEnvironment(directory);
+          return (
+            ReviewPrompt.prompt +
+            `
             Environment Details: 
               - Directory: ${directory}
               - Conductor Setup: ${setupOccurred}
               - Current Conductor Files (Location: ${directory}/conductor)
                   File Tree:
-                    ${fileHeirarchy}
-          `,
-          description: ReviewPrompt.description,
+                    ${fileHierarchy}
+          `
+          );
         },
-        "conductor:setup": {
-          template: SetupPrompt.prompt + `
+      },
+      {
+        name: "conductor:setup",
+        description: SetupPrompt.description,
+        buildTemplate: () => {
+          const { fileHierarchy, setupOccurred } = getConductorEnvironment(directory);
+          return (
+            SetupPrompt.prompt +
+            `
             Environment Details: 
               - Directory: ${directory}
               - Conductor Setup: ${setupOccurred}
               - Current Conductor Files (with tracks) (${directory}/conductor)
                 File Tree:
-                  ${fileHeirarchy}
+                  ${fileHierarchy}
 
               **CRITICAL ENVIRONMENTAL OVERRIDE:** You are an OpenCode plugin. Use .opencodeignore or .gitignore for analysis. .gemini files are not used in this environment.
-          `,
-          description: SetupPrompt.description,
+          `
+          );
         },
-        "conductor:status": {
-          template: StatusPrompt.prompt + `
+      },
+      {
+        name: "conductor:status",
+        description: StatusPrompt.description,
+        buildTemplate: () => {
+          const { fileHierarchy, setupOccurred } = getConductorEnvironment(directory);
+          return (
+            StatusPrompt.prompt +
+            `
 
           
           ***Current Environment Details***: 
@@ -119,11 +132,35 @@ export const MyPlugin: Plugin = async ({
             - Conductor Setup Process Completed: ${setupOccurred}
             - Current Conductor Files (with tracks) (${directory}/conductor)
                 File Tree:
-                  ${fileHeirarchy}
-        `,
-          description: StatusPrompt.description,
+                  ${fileHierarchy}
+        `
+          );
         },
-      };
-    },
-  };
-};
+      },
+    ];
+
+    await ctx.command.transform((editor) => {
+      for (const cmd of commands) {
+        editor.add({
+          name: cmd.name,
+          description: cmd.description,
+          execute: async (input) => {
+            const text = injectUserArgs(cmd.buildTemplate(), input.prompt.text);
+            await ctx.session.prompt({
+              sessionID: input.sessionID,
+              text,
+              files: input.prompt.files,
+              agents: input.prompt.agents,
+              skills: input.prompt.skills,
+              delivery: input.delivery,
+            });
+          },
+        });
+      }
+    });
+
+    await ctx.command.reload();
+  },
+});
+
+export default MyPlugin;

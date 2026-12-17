@@ -1,5 +1,5 @@
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool"
-import { type PluginInput } from "@opencode-ai/plugin"
+import type { Plugin } from "@opencode/plugin"
+import type { Info as ToolInfo, ToolContext } from "@opencode/plugin/promise/tool"
 
 export interface BackgroundTask {
   id: string
@@ -44,12 +44,12 @@ const BACKGROUND_OUTPUT_DESCRIPTION = "Retrieve the results or status of a backg
 
 export class BackgroundManager {
   private tasks: Map<string, BackgroundTask>
-  private client: any
+  private ctx: Plugin.Context
   private pollingInterval?: ReturnType<typeof setInterval>
 
-  constructor(ctx: PluginInput) {
+  constructor(ctx: Plugin.Context) {
     this.tasks = new Map()
-    this.client = (ctx as any).client
+    this.ctx = ctx
   }
 
   async launch(input: LaunchInput): Promise<BackgroundTask> {
@@ -57,18 +57,15 @@ export class BackgroundManager {
       throw new Error("Agent parameter is required")
     }
 
-    const createResult = await this.client.session.create({
-      body: {
-        parentID: input.parentSessionID,
-        title: `Background: ${input.description}`,
-      },
-    })
+    const created = await this.ctx.session.create({
+      parentID: input.parentSessionID,
+      title: `Background: ${input.description}`,
+    } as any)
 
-    if (createResult.error) {
-      throw new Error(`Failed to create background session: ${createResult.error}`)
+    const sessionID = (created as any)?.id
+    if (!sessionID) {
+      throw new Error("Failed to create background session")
     }
-
-    const sessionID = createResult.data.id
 
     const task: BackgroundTask = {
       id: `bg_${Math.random().toString(36).substring(2, 10)}`,
@@ -89,16 +86,10 @@ export class BackgroundManager {
     this.tasks.set(task.id, task)
     this.startPolling()
 
-    this.client.session.promptAsync({
-      path: { id: sessionID },
-      body: {
-        agent: input.agent,
-        tools: {
-          "conductor_bg_task": false,
-          "conductor_delegate": false,
-        },
-        parts: [{ type: "text", text: input.prompt }],
-      },
+    this.ctx.session.prompt({
+      sessionID,
+      agents: [{ name: input.agent }],
+      text: input.prompt,
     }).catch((error: any) => {
       console.error("[Conductor] Background task error:", error)
       task.status = "failed"
@@ -117,11 +108,9 @@ export class BackgroundManager {
     task.completedAt = new Date()
     
     // Attempt to notify parent session
-    await this.client.session.prompt({
-      path: { id: task.parentSessionID },
-      body: {
-        parts: [{ type: "text", text: `[BACKGROUND TASK CANCELLED] Task "${task.description}" has been manually cancelled.` }],
-      },
+    await this.ctx.session.prompt({
+      sessionID: task.parentSessionID as any,
+      text: `[BACKGROUND TASK CANCELLED] Task "${task.description}" has been manually cancelled.`,
     }).catch(() => {}) 
 
     return `Task ${id} cancelled successfully.`
@@ -129,14 +118,14 @@ export class BackgroundManager {
 
   private async pollRunningTasks(): Promise<void> {
     try {
-      const statusResult = await this.client.session.status()
-      const allStatuses = (statusResult.data ?? {}) as Record<string, { type: string }>
+      const sessions = await this.ctx.session.list({} as any)
+      const list = Array.isArray(sessions) ? sessions : []
 
       for (const task of this.tasks.values()) {
         if (task.status !== "running") continue
 
-        const sessionStatus = allStatuses[task.sessionID]
-        if (sessionStatus?.type === "idle") {
+        const sessionInfo = list.find((s: any) => s.id === task.sessionID) as any
+        if (sessionInfo?.status === "idle") {
           this.completeTask(task)
         }
       }
@@ -158,11 +147,9 @@ export class BackgroundManager {
   private async notifyParentSession(task: BackgroundTask) {
     const message = `[BACKGROUND TASK COMPLETED] Task "${task.description}" finished. Use conductor_bg_output with task_id="${task.id}" to get results.`
     
-    await this.client.session.prompt({
-      path: { id: task.parentSessionID },
-      body: {
-        parts: [{ type: "text", text: message }],
-      },
+    await this.ctx.session.prompt({
+      sessionID: task.parentSessionID as any,
+      text: message,
     }).catch(() => {})
   }
 
@@ -187,40 +174,51 @@ export class BackgroundManager {
   }
 }
 
-export function createBackgroundTask(manager: BackgroundManager): ToolDefinition {
-  return tool({
+export function createBackgroundTask(manager: BackgroundManager): ToolInfo {
+  return {
+    name: "conductor_bg_task",
     description: BACKGROUND_TASK_DESCRIPTION,
-    args: {
-      description: tool.schema.string().describe("Short task description"),
-      prompt: tool.schema.string().describe("Full detailed prompt for the agent"),
-      agent: tool.schema.string().describe("Agent type to use"),
+    input: {
+      type: "object",
+      properties: {
+        description: { type: "string", description: "Short task description" },
+        prompt: { type: "string", description: "Full detailed prompt for the agent" },
+        agent: { type: "string", description: "Agent type to use" },
+      },
+      required: ["description", "prompt", "agent"],
+      additionalProperties: false,
     },
-    async execute(args: BackgroundTaskArgs, toolContext) {
-      const ctx = toolContext as any
+    async execute(args: BackgroundTaskArgs, toolContext: ToolContext) {
       const task = await manager.launch({
         description: args.description,
         prompt: args.prompt,
         agent: args.agent.trim(),
-        parentSessionID: ctx.sessionID,
-        parentMessageID: ctx.messageID,
+        parentSessionID: toolContext.sessionID,
+        parentMessageID: toolContext.messageID,
       })
 
-      return `Background task launched successfully. Task ID: ${task.id}`
+      return { content: `Background task launched successfully. Task ID: ${task.id}` }
     },
-  })
+  }
 }
 
-export function createBackgroundOutput(manager: BackgroundManager): ToolDefinition {
-  return tool({
+export function createBackgroundOutput(manager: BackgroundManager): ToolInfo {
+  return {
+    name: "conductor_bg_output",
     description: BACKGROUND_OUTPUT_DESCRIPTION,
-    args: {
-      task_id: tool.schema.string().describe("Task ID to get output from"),
-      block: tool.schema.boolean().optional().describe("Wait for completion"),
-      timeout: tool.schema.number().optional().describe("Max wait time in ms"),
+    input: {
+      type: "object",
+      properties: {
+        task_id: { type: "string", description: "Task ID to get output from" },
+        block: { type: "boolean", description: "Wait for completion" },
+        timeout: { type: "number", description: "Max wait time in ms" },
+      },
+      required: ["task_id"],
+      additionalProperties: false,
     },
-    async execute(args: BackgroundOutputArgs, toolContext) {
+    async execute(args: BackgroundOutputArgs) {
       const task = manager.getTask(args.task_id)
-      if (!task) return `Task not found: ${args.task_id}`
+      if (!task) return { content: `Task not found: ${args.task_id}` }
 
       if (args.block && task.status === "running") {
         const startTime = Date.now()
@@ -232,35 +230,30 @@ export function createBackgroundOutput(manager: BackgroundManager): ToolDefiniti
       }
 
       if (task.status === "completed") {
-        const client = (toolContext as any).client || (manager as any).client
-        const messagesResult = await client.session.messages({
-          path: { id: task.sessionID },
-        })
-
-        const lastMessage = messagesResult.data
-          ?.filter((m: any) => m.info.role === "assistant")
-          .pop()
-
-        const responseText = lastMessage?.parts
-          .filter((p: any) => p.type === "text")
-          .map((p: any) => p.text).join("\n") || "No response."
-
-        return `### Results for: ${task.description}\n\n${responseText}`
+        return {
+          content: `### Results for: ${task.description}\n\nTask completed (session: ${task.sessionID}).`,
+        }
       }
 
-      return `Task status: ${task.status}. (Started at: ${task.startedAt.toISOString()})`
+      return { content: `Task status: ${task.status}. (Started at: ${task.startedAt.toISOString()})` }
     },
-  })
+  }
 }
 
-export function createBackgroundCancel(manager: BackgroundManager): ToolDefinition {
-  return tool({
+export function createBackgroundCancel(manager: BackgroundManager): ToolInfo {
+  return {
+    name: "conductor_bg_cancel",
     description: "Cancel a running background task",
-    args: {
-      taskId: tool.schema.string().describe("Task ID to cancel"),
+    input: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID to cancel" },
+      },
+      required: ["taskId"],
+      additionalProperties: false,
     },
     async execute(args: { taskId: string }) {
-      return await manager.cancel(args.taskId)
+      return { content: await manager.cancel(args.taskId) }
     },
-  })
+  }
 }

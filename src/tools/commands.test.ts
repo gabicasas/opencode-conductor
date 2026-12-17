@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { type PluginInput } from "@opencode-ai/plugin"
+import type { Plugin } from "@opencode/plugin"
 import {
   createSetupTool,
   createNewTrackTool,
@@ -15,14 +15,14 @@ vi.mock("fs/promises", () => ({
 }))
 
 describe("Command Tools", () => {
-  let mockCtx: PluginInput
+  let mockCtx: Plugin.Context
   let mockToolContext: any
   
   beforeEach(() => {
     vi.clearAllMocks()
 
     mockCtx = {
-      directory: "/test/project",
+      location: { directory: "/test/project" },
       isOMOActive: false,
     } as any
 
@@ -55,7 +55,7 @@ prompt = """Setup Prompt"""
 `)
       const tool = createSetupTool(mockCtx)
       const result = await tool.execute({}, mockToolContext)
-      expect(JSON.parse(result)).toEqual({ directives: "Setup Prompt" })
+      expect(JSON.parse(result.content as string)).toEqual({ directives: "Setup Prompt" })
     })
   })
 
@@ -69,7 +69,7 @@ prompt = """Setup Prompt"""
 
     it("should have optional description argument", () => {
       const tool = createNewTrackTool(mockCtx)
-      expect(tool.args).toHaveProperty("description")
+      expect((tool.input as any).properties).toHaveProperty("description")
     })
 
     it("should replace description in directives", async () => {
@@ -79,7 +79,7 @@ prompt = """Track description: {{args}}"""
 `)
       const tool = createNewTrackTool(mockCtx)
       const result = await tool.execute({ description: "Login feature" }, mockToolContext)
-      expect(JSON.parse(result)).toEqual({ directives: "Track description: Login feature" })
+      expect(JSON.parse(result.content as string)).toEqual({ directives: "Track description: Login feature" })
     })
   })
 
@@ -93,7 +93,7 @@ prompt = """Track description: {{args}}"""
 
     it("should have optional track_name argument", () => {
       const tool = createImplementTool(mockCtx)
-      expect(tool.args).toHaveProperty("track_name")
+      expect((tool.input as any).properties).toHaveProperty("track_name")
     })
 
     it("should replace track_name in directives", async () => {
@@ -103,7 +103,7 @@ prompt = """Track: {{track_name}}"""
 `)
       const tool = createImplementTool(mockCtx)
       const result = await tool.execute({ track_name: "auth-track" }, mockToolContext)
-      expect(JSON.parse(result)).toEqual({ directives: "Track: auth-track" })
+      expect(JSON.parse(result.content as string)).toEqual({ directives: "Track: auth-track" })
     })
 
     it("should include strategy section in directives", async () => {
@@ -119,7 +119,7 @@ prompt = """Strategy: {{strategy_section}}"""
 
        const tool = createImplementTool(mockCtx)
        const result = await tool.execute({}, mockToolContext)
-       expect(JSON.parse(result)).toEqual({ directives: "Strategy: Manual Strategy" })
+       expect(JSON.parse(result.content as string)).toEqual({ directives: "Strategy: Manual Strategy" })
     })
   })
 
@@ -138,7 +138,7 @@ prompt = """Status Prompt"""
 `)
       const tool = createStatusTool(mockCtx)
       const result = await tool.execute({}, mockToolContext)
-      expect(JSON.parse(result)).toEqual({ directives: "Status Prompt" })
+      expect(JSON.parse(result.content as string)).toEqual({ directives: "Status Prompt" })
     })
   })
 
@@ -157,7 +157,7 @@ prompt = """Target: {{target}}"""
 `)
       const tool = createRevertTool(mockCtx)
       const result = await tool.execute({ target: "track 1" }, mockToolContext)
-      expect(JSON.parse(result)).toEqual({ directives: "Target: track 1" })
+      expect(JSON.parse(result.content as string)).toEqual({ directives: "Target: track 1" })
     })
   })
 
@@ -166,7 +166,7 @@ prompt = """Target: {{target}}"""
       vi.mocked(readFile).mockRejectedValue(new Error("File not found"))
       const tool = createSetupTool(mockCtx)
       const result = await tool.execute({}, mockToolContext)
-      expect(JSON.parse(result).directives).toContain("SYSTEM ERROR: Failed to load prompt")
+      expect(JSON.parse(result.content as string).directives).toContain("SYSTEM ERROR: Failed to load prompt")
     })
   })
 
@@ -179,7 +179,7 @@ prompt = """Templates: {{templatesDir}}"""
       const tool = createNewTrackTool(mockCtx)
       const result = await tool.execute({}, mockToolContext)
       
-      expect(JSON.parse(result).directives).toContain("Templates:")
+      expect(JSON.parse(result.content as string).directives).toContain("Templates:")
     })
   })
 })

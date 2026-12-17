@@ -1,4 +1,3 @@
-import { tool } from "@opencode-ai/plugin/tool";
 import { createConductorCommand } from "../utils/commandFactory.js";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -9,9 +8,17 @@ const __dirname = dirname(__filename);
 
 export const implementCommand = createConductorCommand({
   name: "legacy/conductor/commands/conductor/implement.toml",
+  toolName: "conductor_implement",
   description: "Implements a feature or fixes a bug following a strict Plan and Spec.",
-  args: {
-    track_name: tool.schema.string().optional().describe("Specific track to implement. If omitted, selects the next incomplete track."),
+  input: {
+    type: "object",
+    properties: {
+      track_name: {
+        type: "string",
+        description: "Specific track to implement. If omitted, selects the next incomplete track.",
+      },
+    },
+    additionalProperties: false,
   },
   additionalContext: async (ctx, args) => {
     // 1. Choose strategy based on OMO activity

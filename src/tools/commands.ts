@@ -1,4 +1,5 @@
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool"
+import type { Plugin } from "@opencode/plugin"
+import type { Info as ToolInfo } from "@opencode/plugin/promise/tool"
 import { createConductorCommand } from "../utils/commandFactory.js"
 import { join, dirname } from "path"
 import { fileURLToPath } from "url"
@@ -7,19 +8,34 @@ import { readFile } from "fs/promises"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+const emptyInput = {
+  type: "object" as const,
+  properties: {},
+  additionalProperties: false,
+}
+
 export const setupCommand = createConductorCommand({
   name: "setup.toml",
+  toolName: "conductor_setup",
   description: "Directives lookup tool for scaffolding the project and setting up the Conductor environment",
-  args: {},
+  input: emptyInput,
 })
 
 export const newTrackCommand = createConductorCommand({
   name: "newTrack.toml",
+  toolName: "conductor_new_track",
   description: "Directives lookup tool for planning a track, generating track-specific spec documents and updating the tracks file",
-  args: {
-    description: tool.schema.string().optional().describe("Brief description of the track (feature, bug fix, chore, etc.)"),
+  input: {
+    type: "object",
+    properties: {
+      description: {
+        type: "string",
+        description: "Brief description of the track (feature, bug fix, chore, etc.)",
+      },
+    },
+    additionalProperties: false,
   },
-  additionalContext: async (ctx, args) => {
+  additionalContext: async (_ctx, args) => {
     return {
       args: args.description || "",
     }
@@ -28,9 +44,17 @@ export const newTrackCommand = createConductorCommand({
 
 export const implementCommand = createConductorCommand({
   name: "implement.toml",
+  toolName: "conductor_implement",
   description: "Directives lookup tool for executing the tasks defined in the specified track's plan",
-  args: {
-    track_name: tool.schema.string().optional().describe("Name or description of the track to implement"),
+  input: {
+    type: "object",
+    properties: {
+      track_name: {
+        type: "string",
+        description: "Name or description of the track to implement",
+      },
+    },
+    additionalProperties: false,
   },
   additionalContext: async (ctx, args) => {
     // 1. Choose strategy based on OMO activity
@@ -54,17 +78,26 @@ export const implementCommand = createConductorCommand({
 
 export const statusCommand = createConductorCommand({
   name: "status.toml",
+  toolName: "conductor_status",
   description: "Directives lookup tool for displaying the current progress of the project",
-  args: {},
+  input: emptyInput,
 })
 
 export const revertCommand = createConductorCommand({
   name: "revert.toml",
+  toolName: "conductor_revert",
   description: "Directives lookup tool for reverting previous work",
-  args: {
-    target: tool.schema.string().optional().describe("Target to revert (e.g., 'track <track_id>', 'phase <phase_name>', 'task <task_name>')"),
+  input: {
+    type: "object",
+    properties: {
+      target: {
+        type: "string",
+        description: "Target to revert (e.g., 'track <track_id>', 'phase <phase_name>', 'task <task_name>')",
+      },
+    },
+    additionalProperties: false,
   },
-  additionalContext: async (ctx, args) => {
+  additionalContext: async (_ctx, args) => {
     return {
       target: args.target || "",
     }
@@ -73,11 +106,19 @@ export const revertCommand = createConductorCommand({
 
 export const reviewCommand = createConductorCommand({
   name: "review.toml",
+  toolName: "conductor_review",
   description: "Directives lookup tool for reviewing a track or uncommitted changes",
-  args: {
-    args: tool.schema.string().optional().describe("Specific track name or 'current' for uncommitted changes"),
+  input: {
+    type: "object",
+    properties: {
+      args: {
+        type: "string",
+        description: "Specific track name or 'current' for uncommitted changes",
+      },
+    },
+    additionalProperties: false,
   },
-  additionalContext: async (ctx, args) => {
+  additionalContext: async (_ctx, args) => {
     return {
       args: args.args || "",
     }
@@ -85,26 +126,26 @@ export const reviewCommand = createConductorCommand({
 })
 
 // Export as functions for backward compatibility
-export function createSetupTool(ctx: any): ToolDefinition {
+export function createSetupTool(ctx: Plugin.Context): ToolInfo {
   return setupCommand(ctx)
 }
 
-export function createNewTrackTool(ctx: any): ToolDefinition {
+export function createNewTrackTool(ctx: Plugin.Context): ToolInfo {
   return newTrackCommand(ctx)
 }
 
-export function createImplementTool(ctx: any): ToolDefinition {
+export function createImplementTool(ctx: Plugin.Context): ToolInfo {
   return implementCommand(ctx)
 }
 
-export function createStatusTool(ctx: any): ToolDefinition {
+export function createStatusTool(ctx: Plugin.Context): ToolInfo {
   return statusCommand(ctx)
 }
 
-export function createRevertTool(ctx: any): ToolDefinition {
+export function createRevertTool(ctx: Plugin.Context): ToolInfo {
   return revertCommand(ctx)
 }
 
-export function createReviewTool(ctx: any): ToolDefinition {
+export function createReviewTool(ctx: Plugin.Context): ToolInfo {
   return reviewCommand(ctx)
 }

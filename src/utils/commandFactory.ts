@@ -1,5 +1,5 @@
-import { type PluginInput } from "@opencode-ai/plugin"
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool"
+import type { Plugin } from "@opencode/plugin"
+import type { Info as ToolInfo, ToolContext, Result as ToolResult } from "@opencode/plugin/promise/tool"
 import { join, dirname } from "path"
 import { readFile } from "fs/promises"
 import { fileURLToPath } from "url"
@@ -7,12 +7,21 @@ import { fileURLToPath } from "url"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+interface JsonSchemaObject {
+  [key: string]: unknown
+  type: "object"
+  properties: Record<string, { type: string; description?: string }>
+  required?: string[]
+  additionalProperties?: boolean
+}
+
 interface ConductorCommandConfig {
   name: string
+  toolName?: string
   description: string
-  args: Record<string, any>
+  input: JsonSchemaObject
   requiresSetup?: boolean
-  additionalContext?: (ctx: PluginInput, args: any) => Promise<Record<string, string>>
+  additionalContext?: (ctx: Plugin.Context, args: any) => Promise<Record<string, string>>
 }
 
 // Helper to load and process prompt templates
@@ -85,11 +94,12 @@ async function loadPrompt(
 }
 
 export function createConductorCommand(config: ConductorCommandConfig) {
-  return (ctx: PluginInput): ToolDefinition => {
-    return tool({
+  return (ctx: Plugin.Context): ToolInfo => {
+    return {
+      name: config.toolName || config.name.replace(/\.(toml|json)$/, ""),
       description: config.description,
-      args: config.args,
-      async execute(args: any, context: any) {
+      input: config.input,
+      async execute(args: any, _context: ToolContext): Promise<ToolResult> {
         // Get additional context if provided (this can override/extend args)
         const additionalContext = config.additionalContext
           ? await config.additionalContext(ctx, args)
@@ -100,10 +110,12 @@ export function createConductorCommand(config: ConductorCommandConfig) {
         const replacements: Record<string, string> = { ...additionalContext }
 
         const { prompt } = await loadPrompt(config.name, replacements)
-        return JSON.stringify({
-          directives: prompt
-        })
+        return {
+          content: JSON.stringify({
+            directives: prompt,
+          }),
+        }
       },
-    })
+    }
   }
 }
