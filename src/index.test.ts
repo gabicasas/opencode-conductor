@@ -35,6 +35,7 @@ describe("opencode-conductor v2 plugin", () => {
     expect(names).toEqual([
       "conductor:implement",
       "conductor:implements-with-agents",
+      "conductor:implements-with-agents-adversarial",
       "conductor:newTrack",
       "conductor:revert",
       "conductor:review",
