@@ -23,6 +23,16 @@
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "files": [
     "dist",
     "scripts",
@@ -53,7 +63,6 @@
   },
   "release": {
     "branches": [
-      "main",
       "opencode-v2"
     ],
     "repositoryUrl": "https://github.com/gabicasas/opencode-conductor",
