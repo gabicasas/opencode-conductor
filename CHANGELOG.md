@@ -1,3 +1,10 @@
+# [1.35.0](https://github.com/gabicasas/opencode-conductor/compare/v1.34.0...v1.35.0) (2026-12-17)
+
+
+### Features
+
+* add conductor:implements-with-agents-adversarial ([c2022c6](https://github.com/gabicasas/opencode-conductor/commit/c2022c6cb6f50c5e57b1b345a5316b08306c735b))
+
 # [1.34.0](https://github.com/gabicasas/opencode-conductor/compare/v1.33.1...v1.34.0) (2026-12-17)
 
 
