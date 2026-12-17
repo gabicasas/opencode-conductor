@@ -82,19 +82,21 @@ CRÍTICO: Debes validar el éxito de cada llamada a herramienta y de cada subage
         -   **Workflow:** Resuelve **Workflow** (mediante el **Universal File Resolution Protocol** usando el archivo índice del proyecto).
     c. **Gestión de errores:** Si falla la lectura de cualquiera de estos archivos, DEBES detenerte e informar del error al usuario.
 
-4.  **Ejecutar tareas secuencialmente mediante subagentes:**
-    a. **Rol de Orquestador:** **NO implementes código directamente ni modifiques archivos de código tú mismo.** Tu responsabilidad es leer el plan, delegar cada tarea pendiente a un subagente, verificar el resultado y mantener el avance.
-    b. **Anunciar:** Indica que vas a recorrer las tareas pendientes del **Implementation Plan** una a una en secuencia, lanzando un subagente de OpenCode para cada tarea.
+4.  **Ejecutar tareas secuencialmente mediante subagentes (con ahorro de contexto):**
+    a. **Rol de Orquestador:** **NO implementes código directamente ni modifiques archivos de código tú mismo.** Tu responsabilidad es leer el plan y la especificación **una sola vez**, preparar un **Task Brief acotado** para cada tarea, delegar la tarea a un subagente, validar el resultado y actualizar `plan.md`.
+    b. **Preparar contexto mínimo (una sola vez al inicio del track):**
+        -   Extrae de `workflow.md` un resumen operativo breve (máximo 5-8 líneas: ciclo TDD, comandos exactos de test/lint/build y formato de commit).
+        -   Usa `rg`/`grep` si hace falta para localizar de antemano los ficheros o símbolos principales implicados en cada tarea.
     c. **Bucle secuencial por tarea:** Para cada tarea pendiente (`[ ]` o `[~]`) del **Implementation Plan**, en orden estricto (esperando a que termine una antes de lanzar la siguiente):
-        i.   **Lanzar subagente:** Invoca la herramienta de subagentes/tareas de OpenCode (p. ej., `task`) pasando un prompt completo y autocontenido que incluya:
-             -   La descripción exacta de la tarea y su fase actual dentro de `plan.md`.
-             -   Las rutas a `spec.md`, `plan.md` y `workflow.md` (y los fragmentos relevantes de especificación y **Tech Stack**).
-             -   Instrucción explícita de seguir estrictamente la sección "Task Workflow" de `workflow.md` (incluyendo TDD, pruebas, linting/build, actualización del estado de la tarea en `plan.md` a `[x]` y commit con Git Notes si aplica).
-             -   Instrucción de devolver un resumen claro con: archivos modificados, resultado de los tests ejecutados, SHA del commit (si aplica) y si necesita alguna aclaración o decisión del usuario.
+        i.   **Lanzar subagente con Task Brief acotado:** Invoca la herramienta de subagentes/tareas de OpenCode (p. ej., `task`) pasando un **Task Brief** autocontenido que incluya **únicamente**:
+             -   **Tarea actual:** el texto exacto de la tarea y su fase.
+             -   **Criterios de aceptación:** solo el fragmento relevante de `spec.md` para esta tarea (NO le pases ni le mandes leer `spec.md` entero).
+             -   **Reglas de Workflow:** el resumen breve de `workflow.md` (TDD, comando de tests, commit si aplica) — **prohíbe explícitamente al subagente leer `spec.md`, `plan.md` o `workflow.md` completos** salvo ambigüedad bloqueante.
+             -   **Archivos/símbolos objetivo:** las rutas exactas (y rangos de líneas si los conoces) para evitar que explore el repositorio con `find`/`ls`.
+             -   **Salida esperada:** que devuelva únicamente archivos modificados, resultado de tests/build, SHA del commit (si aplica) y si necesita alguna aclaración del usuario.
         ii.  **Gestionar interacción humana:** Si el subagente devuelve una duda, bloqueo o requiere una verificación manual/aprobación humana según el **Workflow**, usa la herramienta `ask_user` para consultar al usuario y vuelve a delegar o continuar con su respuesta.
-        iii. **Verificar y recargar estado:** Cuando el subagente termine la tarea:
-             -   Vuelve a leer `plan.md` para confirmar que la tarea quedó marcada como `[x]` (y con el SHA si corresponde). Si el subagente no actualizó `plan.md`, actualízalo tú antes de pasar a la siguiente tarea.
-             -   Solo cuando la tarea actual esté verificada y completada, pasa a la siguiente tarea del **Implementation Plan**.
+        iii. **Actualizar `plan.md` desde el Orquestador:** Cuando el subagente termine y los tests pasen, actualiza tú mismo el estado de la tarea en `plan.md` a `[x]` (con el SHA si corresponde) para que el subagente no tenga que leer ni editar `plan.md`.
+             -   Solo cuando la tarea actual esté verificada y marcada en `plan.md`, pasa a la siguiente tarea del **Implementation Plan**.
 
 5.  **Finalizar track:**
     -   Cuando todas las tareas del **Implementation Plan** local del track estén completadas (`[x]`), DEBES actualizar el estado del track en el **Tracks Registry**.

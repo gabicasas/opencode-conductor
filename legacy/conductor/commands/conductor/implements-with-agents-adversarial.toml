@@ -55,29 +55,33 @@ CRÍTICO: Debes validar el éxito de cada llamada a herramienta y de cada subage
         -   **Workflow:** Resuelve **Workflow** (mediante el **Universal File Resolution Protocol**).
     c. **Gestión de errores:** Si falla la lectura de cualquiera de estos archivos, DEBES detenerte e informar del error.
 
-4.  **Ejecutar tareas secuencialmente mediante subagentes + Agente Adversario:**
-    a. **Rol de Orquestador:** **NO implementes código directamente ni modifiques archivos de código tú mismo, y NO uses `ask_user` durante la ejecución del bucle.** Tu responsabilidad es orquestar cada tarea, enviar dudas/validaciones al **Agente Adversario** y mantener el bucle activo hasta terminar todas las tareas.
-    b. **Regla del Agente Adversario:**
-        -   Siempre que surja **cualquier validación manual** (p. ej., planes de verificación manual definidos en `workflow.md`, revisión al cerrar tarea/fase) o **cualquier pregunta, duda de diseño o bloqueo** por parte de un subagente:
+4.  **Ejecutar tareas secuencialmente mediante subagentes + Agente Adversario (con ahorro de contexto):**
+    a. **Rol de Orquestador:** **NO implementes código directamente ni modifiques archivos de código tú mismo, y NO uses `ask_user` durante el bucle.** Tu responsabilidad es leer el plan y la especificación **una sola vez**, preparar un **Task Brief acotado** para cada tarea, enviar dudas/validaciones con contexto mínimo al **Agente Adversario** y actualizar `plan.md`.
+    b. **Preparar contexto mínimo (una sola vez al inicio del track):**
+        -   Extrae de `workflow.md` un resumen operativo breve (máximo 5-8 líneas: ciclo TDD, comandos exactos de test/lint/build y formato de commit).
+        -   Localiza previamente con `rg`/`grep` los ficheros o símbolos principales implicados en las tareas para evitar exploración redundante.
+    c. **Regla del Agente Adversario (contexto mínimo):**
+        -   Siempre que surja **cualquier validación manual** o **cualquier pregunta/duda**:
             1.  **NO llames a `ask_user` ni detengas el bucle.**
-            2.  **Lanza un subagente adversario** (usa el agente `adversarial` si está definido en OpenCode, o un subagente con rol explícito de **Revisor Adversario Independiente**) pasándole:
-                -   La pregunta, duda o verificación manual concreta a responder/validar.
-                -   La `spec.md`, `plan.md`, `workflow.md` y los cambios/diffs y resultados de tests reales.
-                -   Instrucción estricta: analizar de forma crítica e independiente (buscando fallos, huecos, regresiones o incumplimientos de `spec.md` y `workflow.md`), ejecutar comandos de verificación si lo necesita, y devolver:
-                    -   Si es una **pregunta/decisión**: una respuesta concreta, justificada y alineada con `spec.md` y el código existente.
-                    -   Si es una **validación**: un veredicto explícito **`APROBADO`** (con evidencias) o **`RECHAZADO`** (con la lista exacta de defectos a corregir).
-            3.  Si el Agente Adversario responde **`RECHAZADO`**, delega las correcciones al subagente implementador y vuelve a lanzar al Agente Adversario hasta obtener **`APROBADO`**.
-    c. **Bucle secuencial por tarea:** Para cada tarea pendiente (`[ ]` o `[~]`) del **Implementation Plan**, en orden estricto (una tras otra, sin detener el bucle):
-        i.   **Lanzar subagente implementador:** Invoca la herramienta de subagentes/tareas de OpenCode (p. ej., `task`) pasando un prompt completo y autocontenido que incluya:
-             -   La descripción exacta de la tarea y su fase actual dentro de `plan.md`.
-             -   Las rutas a `spec.md`, `plan.md` y `workflow.md` (y los fragmentos relevantes de especificación y **Tech Stack**).
-             -   Instrucción explícita de seguir la sección "Task Workflow" de `workflow.md` (TDD, pruebas, linting/build, actualización del estado de la tarea en `plan.md` a `[x]` y commit con Git Notes si aplica), **indicando al subagente que si tiene dudas o requiere validación manual las devuelva en su respuesta para que el Orquestador las resuelva con el Agente Adversario**.
+            2.  **Lanza el subagente `adversarial`** (o un subagente con rol explícito de **Revisor Adversario Independiente**) pasándole **únicamente**:
+                -   La pregunta, duda o validación manual concreta.
+                -   Solo los criterios de aceptación relevantes de `spec.md` para esa tarea.
+                -   El `git diff` de la tarea y la salida real de los tests/build (prohibiéndole leer `spec.md`, `plan.md` o `workflow.md` completos salvo que falte información crítica).
+                -   Instrucción estricta de devolver:
+                    -   Si es una **pregunta/decisión**: una respuesta concreta y justificada.
+                    -   Si es una **validación**: **`APROBADO`** (con evidencias) o **`RECHAZADO`** (con los defectos exactos a corregir).
+            3.  Si responde **`RECHAZADO`**, delega las correcciones al subagente implementador (pasándole únicamente los defectos y los archivos afectados) y vuelve a validar hasta obtener **`APROBADO`**.
+    d. **Bucle secuencial por tarea:** Para cada tarea pendiente (`[ ]` o `[~]`) del **Implementation Plan**, en orden estricto (una tras otra, sin detener el bucle):
+        i.   **Lanzar subagente implementador con Task Brief acotado:** Invoca la herramienta de subagentes/tareas de OpenCode (p. ej., `task`) pasando únicamente:
+             -   **Tarea actual:** texto exacto de la tarea y fase.
+             -   **Criterios de aceptación:** solo el fragmento relevante de `spec.md` para esta tarea.
+             -   **Reglas de Workflow:** el resumen breve de `workflow.md` (TDD, comando de tests, commit si aplica) — **prohíbe explícitamente al subagente leer `spec.md`, `plan.md` o `workflow.md` completos** salvo ambigüedad bloqueante.
+             -   **Archivos/símbolos objetivo:** rutas exactas (y líneas si aplica) para evitar que explore el repositorio con `find`/`ls`.
+             -   Instrucción de devolver dudas/validaciones pendientes para que el Orquestador las resuelva con el Agente Adversario, más: archivos modificados, resultado de tests/build y SHA del commit (si aplica).
         ii.  **Resolver preguntas o validaciones con el Agente Adversario:**
-             -   Si el subagente implementador devuelve alguna pregunta/duda antes de terminar, consulta al **Agente Adversario** y reenvía su respuesta al subagente implementador para que complete la tarea.
-             -   Una vez el subagente implementador termine la tarea (o si `workflow.md` exige verificación manual), lanza una **validación con el Agente Adversario** sobre el diff y los tests de la tarea. Si devuelve `RECHAZADO`, re-delega los arreglos al subagente implementador y re-valida hasta obtener `APROBADO`.
-        iii. **Verificar y recargar estado:** Cuando la tarea esté implementada y aprobada:
-             -   Vuelve a leer `plan.md` para confirmar que la tarea quedó marcada como `[x]` (y con el SHA si corresponde). Si falta actualizar `plan.md`, actualízalo tú antes de pasar a la siguiente tarea.
-             -   Continúa inmediatamente con la siguiente tarea del **Implementation Plan** hasta completar todas.
+             -   Si el subagente implementador devuelve dudas, resuélvelas con el **Agente Adversario** y reenvía la respuesta al subagente implementador.
+             -   Al terminar la tarea, valida el `git diff` y los tests con el **Agente Adversario** hasta obtener **`APROBADO`**.
+        iii. **Actualizar `plan.md` desde el Orquestador:** Marca tú mismo la tarea como `[x]` en `plan.md` (con el SHA si corresponde) para ahorrar lecturas/escrituras al subagente, y pasa inmediatamente a la siguiente tarea hasta completar todas.
 
 5.  **Finalizar track:**
     -   Cuando todas las tareas del **Implementation Plan** local del track estén completadas (`[x]`), DEBES actualizar el estado del track en el **Tracks Registry** (de `## [~] Track: <Description>` a `## [x] Track: <Description>`).
