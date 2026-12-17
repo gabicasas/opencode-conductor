@@ -1,3 +1,10 @@
+# [1.33.0](https://github.com/gabicasas/opencode-conductor/compare/v1.32.0...v1.33.0) (2026-12-17)
+
+
+### Features
+
+* migrate plugin to OpenCode v2 (@opencode/plugin) ([9950e10](https://github.com/gabicasas/opencode-conductor/commit/9950e108b9c2ea391b7b66aacd5bc6ee36b2c7a0))
+
 # [1.32.0](https://github.com/derekbar90/opencode-conductor/compare/v1.31.0...v1.32.0) (2026-03-02)
 
 

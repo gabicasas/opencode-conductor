@@ -1,6 +1,6 @@
 {
   "name": "@gabicasas/opencode-conductor",
-  "version": "1.32.0",
+  "version": "1.33.0",
   "description": "Conductor plugin for OpenCode v2",
   "type": "module",
   "repository": "gabicasas/opencode-conductor",
