@@ -1,3 +1,10 @@
+# [1.36.0](https://github.com/gabicasas/opencode-conductor/compare/v1.35.0...v1.36.0) (2026-12-17)
+
+
+### Features
+
+* optimize subagent prompts with scoped Task Brief to save context ([d609440](https://github.com/gabicasas/opencode-conductor/commit/d609440c8d90ba52081ad7eacfedae36cdf40102))
+
 # [1.35.0](https://github.com/gabicasas/opencode-conductor/compare/v1.34.0...v1.35.0) (2026-12-17)
 
 
