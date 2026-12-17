@@ -30,8 +30,6 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "prepare": "npm run build",
-    "postinstall": "node scripts/postinstall.cjs",
     "build": "rm -rf dist && npm run convert-legacy && tsc && npm run copy-assets",
     "convert-legacy": "node scripts/convert-legacy.cjs",
     "copy-assets": "mkdir -p dist/templates && cp -r src/templates/* dist/templates/ && mkdir -p dist/prompts && cp -r src/prompts/* dist/prompts/",

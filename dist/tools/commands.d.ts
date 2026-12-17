@@ -1,0 +1,14 @@
+import type { Plugin } from "@opencode/plugin";
+import type { Info as ToolInfo } from "@opencode/plugin/promise/tool";
+export declare const setupCommand: (ctx: Plugin.Context) => ToolInfo;
+export declare const newTrackCommand: (ctx: Plugin.Context) => ToolInfo;
+export declare const implementCommand: (ctx: Plugin.Context) => ToolInfo;
+export declare const statusCommand: (ctx: Plugin.Context) => ToolInfo;
+export declare const revertCommand: (ctx: Plugin.Context) => ToolInfo;
+export declare const reviewCommand: (ctx: Plugin.Context) => ToolInfo;
+export declare function createSetupTool(ctx: Plugin.Context): ToolInfo;
+export declare function createNewTrackTool(ctx: Plugin.Context): ToolInfo;
+export declare function createImplementTool(ctx: Plugin.Context): ToolInfo;
+export declare function createStatusTool(ctx: Plugin.Context): ToolInfo;
+export declare function createRevertTool(ctx: Plugin.Context): ToolInfo;
+export declare function createReviewTool(ctx: Plugin.Context): ToolInfo;
