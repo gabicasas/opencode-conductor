@@ -1,3 +1,10 @@
+## [1.33.1](https://github.com/gabicasas/opencode-conductor/compare/v1.33.0...v1.33.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* add package exports for OpenCode v2 and publish to latest tag ([690837a](https://github.com/gabicasas/opencode-conductor/commit/690837a0675743c872e49ec757e7df33cdc6ee30))
+
 # [1.33.0](https://github.com/gabicasas/opencode-conductor/compare/v1.32.0...v1.33.0) (2026-12-17)
 
 
