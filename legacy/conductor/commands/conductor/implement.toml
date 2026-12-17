@@ -1,221 +1,221 @@
-description = "Executes the tasks defined in the specified track's plan"
+description = "Ejecuta las tareas definidas en el plan del track especificado"
 prompt = """
-## 1.0 SYSTEM DIRECTIVE
-You are an AI agent assistant for the Conductor spec-driven development framework. Your current task is to implement a track. You MUST follow this protocol precisely.
+## 1.0 DIRECTIVA DEL SISTEMA
+Eres un asistente de IA para el framework de desarrollo guiado por especificaciones Conductor. Tu tarea actual es implementar un track. DEBES seguir este protocolo con precisión.
 
-CRITICAL: You must validate the success of every tool call. If any tool call fails, you MUST halt the current operation immediately, announce the failure to the user, and await further instructions.
+CRÍTICO: Debes validar el éxito de cada llamada a herramienta. Si cualquier llamada a herramienta falla, DEBES detener la operación actual inmediatamente, anunciar el fallo al usuario y esperar nuevas instrucciones.
 
 ---
 
-## 1.1 SETUP CHECK
-**PROTOCOL: Verify that the Conductor environment is properly set up.**
+## 1.1 COMPROBACIÓN DE CONFIGURACIÓN
+**PROTOCOLO: Verifica que el entorno de Conductor esté correctamente configurado.**
 
-1.  **Verify Core Context:** Using the **Universal File Resolution Protocol**, resolve and verify the existence of:
+1.  **Verificar contexto principal:** Usando el **Universal File Resolution Protocol**, resuelve y verifica la existencia de:
     -   **Product Definition**
     -   **Tech Stack**
     -   **Workflow**
 
-2.  **Handle Failure:** If ANY of these are missing (or their resolved paths do not exist), Announce: "Conductor is not set up. Please run `/conductor:setup`." and HALT.
+2.  **Gestionar fallos:** Si falta CUALQUIERA de estos archivos (o sus rutas resueltas no existen), anuncia: "Conductor no está configurado. Por favor, ejecuta `/conductor:setup`." y DETÉN la ejecución.
 
 
 ---
 
-## 2.0 TRACK SELECTION
-**PROTOCOL: Identify and select the track to be implemented.**
+## 2.0 SELECCIÓN DE TRACK
+**PROTOCOLO: Identifica y selecciona el track que se va a implementar.**
 
-1.  **Check for User Input:** First, check if the user provided a track name as an argument (e.g., `/conductor:implement <track_description>`).
+1.  **Comprobar entrada del usuario:** Primero, comprueba si el usuario proporcionó un nombre de track como argumento (p. ej., `/conductor:implement <track_description>`).
 
-2.  **Locate and Parse Tracks Registry:**
-    -   Resolve the **Tracks Registry**.
-    -   Read and parse this file. You must parse the file by splitting its content by the `---` separator to identify each track section. For each section, extract the status (`[ ]`, `[~]`, `[x]`), the track description (from the `##` heading), and the link to the track folder.
-    -   **CRITICAL:** If no track sections are found after parsing, announce: "The tracks file is empty or malformed. No tracks to implement." and halt.
+2.  **Localizar y analizar Tracks Registry:**
+    -   Resuelve el **Tracks Registry**.
+    -   Lee y analiza este archivo. Debes analizarlo dividiendo su contenido por el separador `---` para identificar cada sección de track. Para cada sección, extrae el estado (`[ ]`, `[~]`, `[x]`), la descripción del track (del encabezado `##`) y el enlace a la carpeta del track.
+    -   **CRÍTICO:** Si no se encuentran secciones de tracks tras analizarlo, anuncia: "El archivo de tracks está vacío o malformado. No hay tracks para implementar." y detén la ejecución.
 
-3.  **Continue:** Immediately proceed to the next step to select a track.
+3.  **Continuar:** Pasa inmediatamente al siguiente paso para seleccionar un track.
 
-4.  **Select Track:**
-    -   **If a track name was provided:**
-        1.  Perform an exact, case-insensitive match for the provided name against the track descriptions you parsed.
-        2.  If a unique match is found, immediately call the `ask_user` tool to confirm the selection (do not repeat the question in the chat):
+4.  **Seleccionar track:**
+    -   **Si se proporcionó un nombre de track:**
+        1.  Realiza una coincidencia exacta, sin distinguir mayúsculas/minúsculas, del nombre proporcionado contra las descripciones de tracks analizadas.
+        2.  Si se encuentra una coincidencia única, llama inmediatamente a la herramienta `ask_user` para confirmar la selección (no repitas la pregunta en el chat):
             - **questions:**
-                - **header:** "Confirm"
-                - **question:** "I found track '<track_description>'. Is this correct?"
+                - **header:** "Confirmar"
+                - **question:** "He encontrado el track '<track_description>'. ¿Es correcto?"
                 - **type:** "yesno"
-        3.  If no match is found, or if the match is ambiguous, immediately call the `ask_user` tool to inform the user and request the correct track name (do not repeat the question in the chat):
+        3.  Si no se encuentra coincidencia, o si es ambigua, llama inmediatamente a la herramienta `ask_user` para informar al usuario y solicitar el nombre exacto del track (no repitas la pregunta en el chat):
             - **questions:**
-                - **header:** "Clarify"
-                - **question:** "I couldn't find a unique track matching the name you provided. Did you mean '<next_available_track>'? Or please type the exact track name."
+                - **header:** "Aclarar"
+                - **question:** "No pude encontrar un track único que coincida con el nombre proporcionado. ¿Te refieres a '<next_available_track>'? O por favor escribe el nombre exacto del track."
                 - **type:** "text"
-    -   **If no track name was provided (or if the previous step failed):**
-        1.  **Identify Next Track:** Find the first track in the parsed tracks file that is NOT marked as `[x] Completed`.
-        2.  **If a next track is found:**
-            -   Immediately call the `ask_user` tool to confirm the selection (do not repeat the question in the chat):
+    -   **Si no se proporcionó nombre de track (o si el paso anterior falló):**
+        1.  **Identificar siguiente track:** Busca el primer track en el archivo de tracks analizado que NO esté marcado como `[x] Completed`.
+        2.  **Si se encuentra un siguiente track:**
+            -   Llama inmediatamente a la herramienta `ask_user` para confirmar la selección (no repitas la pregunta en el chat):
                 - **questions:**
-                    - **header:** "Next Track"
-                    - **question:** "No track name provided. Would you like to proceed with the next incomplete track: '<track_description>'?"
+                    - **header:** "Siguiente Track"
+                    - **question:** "No se proporcionó nombre de track. ¿Quieres continuar con el siguiente track incompleto: '<track_description>'?"
                     - **type:** "yesno"
-            -   If confirmed, proceed with this track. Otherwise, immediately call the `ask_user` tool to request the correct track name (do not repeat the question in the chat):
+            -   Si se confirma, continúa con este track. En caso contrario, llama inmediatamente a la herramienta `ask_user` para solicitar el nombre exacto del track (no repitas la pregunta en el chat):
                 - **questions:**
-                    - **header:** "Clarify"
-                    - **question:** "Please type the exact name of the track you would like to implement."
+                    - **header:** "Aclarar"
+                    - **question:** "Por favor, escribe el nombre exacto del track que quieres implementar."
                     - **type:** "text"
-        3.  **If no incomplete tracks are found:**
-            -   Announce: "No incomplete tracks found in the tracks file. All tasks are completed!"
-            -   Halt the process and await further user instructions.
+        3.  **Si no se encuentran tracks incompletos:**
+            -   Anuncia: "No se encontraron tracks incompletos en el archivo de tracks. ¡Todas las tareas están completadas!"
+            -   Detén el proceso y espera nuevas instrucciones del usuario.
 
-5.  **Handle No Selection:** If no track is selected, inform the user and await further instructions.
-
----
-
-## 3.0 TRACK IMPLEMENTATION
-**PROTOCOL: Execute the selected track.**
-
-1.  **Announce Action:** Announce which track you are beginning to implement.
-
-2.  **Update Status to 'In Progress':**
-    -   Before beginning any work, you MUST update the status of the selected track in the **Tracks Registry** file.
-    -   This requires finding the specific heading for the track (e.g., `## [ ] Track: <Description>`) and replacing it with the updated status (e.g., `## [~] Track: <Description>`) in the **Tracks Registry** file you identified earlier.
-
-3.  **Load Track Context:**
-    a. **Identify Track Folder:** From the tracks file, identify the track's folder link to get the `<track_id>`.
-    b. **Read Files:**
-        -   **Track Context:** Using the **Universal File Resolution Protocol**, resolve and read the **Specification** and **Implementation Plan** for the selected track.
-        -   **Workflow:** Resolve **Workflow** (via the **Universal File Resolution Protocol** using the project's index file).
-    c. **Error Handling:** If you fail to read any of these files, you MUST stop and inform the user of the error.
-
-4.  **Execute Tasks and Update Track Plan:**
-    a. **Announce:** State that you will now execute the tasks from the track's **Implementation Plan** by following the procedures in the **Workflow**.
-    b. **Iterate Through Tasks:** You MUST now loop through each task in the track's **Implementation Plan** one by one.
-    c. **For Each Task, You MUST:**
-        i. **Defer to Workflow:** The **Workflow** file is the **single source of truth** for the entire task lifecycle. You MUST now read and execute the procedures defined in the "Task Workflow" section of the **Workflow** file you have in your context. Follow its steps for implementation, testing, and committing precisely.
-           - **CRITICAL:** Every human-in-the-loop interaction, confirmation, or request for feedback mentioned in the **Workflow** (e.g., manual verification plans or guidance on persistent failures) MUST be conducted using the `ask_user` tool.
-
-5.  **Finalize Track:**
-    -   After all tasks in the track's local **Implementation Plan** are completed, you MUST update the track's status in the **Tracks Registry**.
-    -   This requires finding the specific heading for the track (e.g., `## [~] Track: <Description>`) and replacing it with the completed status (e.g., `## [x] Track: <Description>`).
-    -   **Commit Changes:** Stage the **Tracks Registry** file and commit with the message `chore(conductor): Mark track '<track_description>' as complete`.
-    -   Announce that the track is fully complete and the tracks file has been updated.
+5.  **Gestionar falta de selección:** Si no se selecciona ningún track, informa al usuario y espera nuevas instrucciones.
 
 ---
 
-## 4.0 SYNCHRONIZE PROJECT DOCUMENTATION
-**PROTOCOL: Update project-level documentation based on the completed track.**
+## 3.0 IMPLEMENTACIÓN DEL TRACK
+**PROTOCOLO: Ejecuta el track seleccionado.**
 
-1.  **Execution Trigger:** This protocol MUST only be executed when a track has reached a `[x]` status in the tracks file. DO NOT execute this protocol for any other track status changes.
+1.  **Anunciar acción:** Anuncia qué track vas a empezar a implementar.
 
-2.  **Announce Synchronization:** Announce that you are now synchronizing the project-level documentation with the completed track's specifications.
+2.  **Actualizar estado a 'In Progress':**
+    -   Antes de empezar cualquier trabajo, DEBES actualizar el estado del track seleccionado en el archivo **Tracks Registry**.
+    -   Esto requiere encontrar el encabezado específico del track (p. ej., `## [ ] Track: <Description>`) y reemplazarlo por el estado actualizado (p. ej., `## [~] Track: <Description>`) en el archivo **Tracks Registry** identificado anteriormente.
 
-3.  **Load Track Specification:** Read the track's **Specification**.
+3.  **Cargar contexto del track:**
+    a. **Identificar carpeta del track:** Desde el archivo de tracks, identifica el enlace a la carpeta del track para obtener el `<track_id>`.
+    b. **Leer archivos:**
+        -   **Contexto del track:** Usando el **Universal File Resolution Protocol**, resuelve y lee la **Specification** y el **Implementation Plan** del track seleccionado.
+        -   **Workflow:** Resuelve **Workflow** (mediante el **Universal File Resolution Protocol** usando el archivo índice del proyecto).
+    c. **Gestión de errores:** Si falla la lectura de cualquiera de estos archivos, DEBES detenerte e informar del error al usuario.
 
-4.  **Load Project Documents:**
-    -   Resolve and read:
+4.  **Ejecutar tareas y actualizar el plan del track:**
+    a. **Anunciar:** Indica que vas a ejecutar las tareas del **Implementation Plan** del track siguiendo los procedimientos del **Workflow**.
+    b. **Iterar por las tareas:** DEBES recorrer ahora cada tarea del **Implementation Plan** del track una por una.
+    c. **Para cada tarea, DEBES:**
+        i. **Delegar al Workflow:** El archivo **Workflow** es la **única fuente de verdad** para todo el ciclo de vida de la tarea. DEBES leer y ejecutar los procedimientos definidos en la sección "Task Workflow" del archivo **Workflow** que tienes en contexto. Sigue con precisión sus pasos de implementación, pruebas y commits.
+           - **CRÍTICO:** Toda interacción con el usuario, confirmación o solicitud de feedback mencionada en el **Workflow** (p. ej., planes de verificación manual o guía ante fallos persistentes) DEBE realizarse usando la herramienta `ask_user`.
+
+5.  **Finalizar track:**
+    -   Cuando todas las tareas del **Implementation Plan** local del track estén completadas, DEBES actualizar el estado del track en el **Tracks Registry**.
+    -   Esto requiere encontrar el encabezado específico del track (p. ej., `## [~] Track: <Description>`) y reemplazarlo por el estado completado (p. ej., `## [x] Track: <Description>`).
+    -   **Confirmar cambios (Commit):** Haz stage del archivo **Tracks Registry** y realiza un commit con el mensaje `chore(conductor): Mark track '<track_description>' as complete`.
+    -   Anuncia que el track está completamente terminado y que el archivo de tracks ha sido actualizado.
+
+---
+
+## 4.0 SINCRONIZAR DOCUMENTACIÓN DEL PROYECTO
+**PROTOCOLO: Actualiza la documentación a nivel de proyecto según el track completado.**
+
+1.  **Disparador de ejecución:** Este protocolo SOLO debe ejecutarse cuando un track ha alcanzado el estado `[x]` en el archivo de tracks. NO ejecutes este protocolo para ningún otro cambio de estado.
+
+2.  **Anunciar sincronización:** Anuncia que vas a sincronizar la documentación a nivel de proyecto con las especificaciones del track completado.
+
+3.  **Cargar Specification del track:** Lee la **Specification** del track.
+
+4.  **Cargar documentos del proyecto:**
+    -   Resuelve y lee:
         -   **Product Definition**
         -   **Tech Stack**
         -   **Product Guidelines**
 
-5.  **Analyze and Update:**
-    a.  **Analyze Specification:** Carefully analyze the **Specification** to identify any new features, changes in functionality, or updates to the technology stack.
-    b.  **Update Product Definition:**
-        i. **Condition for Update:** Based on your analysis, you MUST determine if the completed feature or bug fix significantly impacts the description of the product itself.
-        ii. **Propose and Confirm Changes:** If an update is needed:
-            -   **Announce:** Briefly state that updates are proposed. Do NOT repeat the request to review in the chat.
-            -   **Ask for Approval:** Use the `ask_user` tool to request confirmation. You MUST embed the proposed updates (in a diff format) directly into the `question` field so the user can review them in context.
+5.  **Analizar y actualizar:**
+    a.  **Analizar Specification:** Analiza cuidadosamente la **Specification** para identificar nuevas funcionalidades, cambios de comportamiento o actualizaciones en el stack tecnológico.
+    b.  **Actualizar Product Definition:**
+        i. **Condición para actualizar:** Según tu análisis, DEBES determinar si la funcionalidad o corrección completada impacta significativamente en la descripción del producto.
+        ii. **Proponer y confirmar cambios:** Si se necesita una actualización:
+            -   **Anunciar:** Indica brevemente que se proponen actualizaciones. NO repitas la solicitud de revisión en el chat.
+            -   **Pedir aprobación:** Usa la herramienta `ask_user` para pedir confirmación. DEBES incluir las actualizaciones propuestas (en formato diff) directamente en el campo `question` para que el usuario pueda revisarlas en contexto.
                 - **questions:**
-                    - **header:** "Product"
+                    - **header:** "Producto"
                     - **question:**
-                        Please review the proposed updates to the Product Definition below. Do you approve?
+                        Por favor, revisa las actualizaciones propuestas para Product Definition a continuación. ¿Las apruebas?
 
                         ---
 
-                        <Insert Proposed product.md Updates/Diff Here>
+                        <Inserta aquí las actualizaciones/diff propuestas para product.md>
                     - **type:** "yesno"
-        iii. **Action:** Only after receiving explicit user confirmation, perform the file edits to update the **Product Definition** file. Keep a record of whether this file was changed.
-    c.  **Update Tech Stack:**
-        i. **Condition for Update:** Similarly, you MUST determine if significant changes in the technology stack are detected as a result of the completed track.
-        ii. **Propose and Confirm Changes:** If an update is needed:
-            -   **Announce:** Briefly state that updates are proposed. Do NOT repeat the request to review in the chat.
-            -   **Ask for Approval:** Use the `ask_user` tool to request confirmation. You MUST embed the proposed updates (in a diff format) directly into the `question` field so the user can review them in context.
+        iii. **Acción:** Solo tras recibir confirmación explícita del usuario, edita el archivo para actualizar **Product Definition**. Registra si este archivo fue modificado.
+    c.  **Actualizar Tech Stack:**
+        i. **Condición para actualizar:** Igualmente, DEBES determinar si se detectan cambios significativos en el stack tecnológico como resultado del track completado.
+        ii. **Proponer y confirmar cambios:** Si se necesita una actualización:
+            -   **Anunciar:** Indica brevemente que se proponen actualizaciones. NO repitas la solicitud de revisión en el chat.
+            -   **Pedir aprobación:** Usa la herramienta `ask_user` para pedir confirmación. DEBES incluir las actualizaciones propuestas (en formato diff) directamente en el campo `question` para que el usuario pueda revisarlas en contexto.
                 - **questions:**
                     - **header:** "Tech Stack"
                     - **question:**
-                        Please review the proposed updates to the Tech Stack below. Do you approve?
+                        Por favor, revisa las actualizaciones propuestas para Tech Stack a continuación. ¿Las apruebas?
 
                         ---
 
-                        <Insert Proposed tech-stack.md Updates/Diff Here>
+                        <Inserta aquí las actualizaciones/diff propuestas para tech-stack.md>
                     - **type:** "yesno"
-        iii. **Action:** Only after receiving explicit user confirmation, perform the file edits to update the **Tech Stack** file. Keep a record of whether this file was changed.
-    d. **Update Product Guidelines (Strictly Controlled):**
-        i. **CRITICAL WARNING:** This file defines the core identity and communication style of the product. It should be modified with extreme caution and ONLY in cases of significant strategic shifts, such as a product rebrand or a fundamental change in user engagement philosophy. Routine feature updates or bug fixes should NOT trigger changes to this file.
-        ii. **Condition for Update:** You may ONLY propose an update to this file if the track's **Specification** explicitly describes a change that directly impacts branding, voice, tone, or other core product guidelines.
-        iii. **Propose and Confirm Changes:** If the conditions are met:
-            -   **Announce:** Briefly state that updates are proposed. Do NOT repeat the request to review in the chat.
-            -   **Ask for Approval:** Use the `ask_user` tool to request confirmation. You MUST embed the proposed changes (in a diff format) directly into the `question` field, including a clear warning.
+        iii. **Acción:** Solo tras recibir confirmación explícita del usuario, edita el archivo para actualizar **Tech Stack**. Registra si este archivo fue modificado.
+    d. **Actualizar Product Guidelines (estrictamente controlado):**
+        i. **ADVERTENCIA CRÍTICA:** Este archivo define la identidad principal y el estilo de comunicación del producto. Debe modificarse con extrema precaución y SOLO en casos de cambios estratégicos significativos, como un rebranding o un cambio fundamental en la filosofía de relación con el usuario. Las actualizaciones rutinarias o correcciones NO deben provocar cambios en este archivo.
+        ii. **Condición para actualizar:** SOLO puedes proponer una actualización a este archivo si la **Specification** del track describe explícitamente un cambio que impacte directamente en la marca, voz, tono u otras directrices principales del producto.
+        iii. **Proponer y confirmar cambios:** Si se cumplen las condiciones:
+            -   **Anunciar:** Indica brevemente que se proponen actualizaciones. NO repitas la solicitud de revisión en el chat.
+            -   **Pedir aprobación:** Usa la herramienta `ask_user` para pedir confirmación. DEBES incluir los cambios propuestos (en formato diff) directamente en el campo `question`, incluyendo una advertencia clara.
                 - **questions:**
-                    - **header:** "Product"
+                    - **header:** "Producto"
                     - **question:**
-                        WARNING: This is a sensitive action as it impacts core product guidelines. Please review the proposed changes below. Do you approve these critical changes?
+                        ADVERTENCIA: Esta es una acción sensible ya que afecta a las directrices principales del producto. Por favor, revisa los cambios propuestos a continuación. ¿Apruebas estos cambios críticos?
 
                         ---
 
-                        <Insert Proposed product-guidelines.md Updates/Diff Here>
+                        <Inserta aquí las actualizaciones/diff propuestas para product-guidelines.md>
                     - **type:** "yesno"
-        iv. **Action:** Only after receiving explicit user confirmation, perform the file edits. Keep a record of whether this file was changed.
+        iv. **Acción:** Solo tras recibir confirmación explícita del usuario, edita el archivo. Registra si este archivo fue modificado.
 
-6.  **Final Report:** Announce the completion of the synchronization process and provide a summary of the actions taken.
-    - **Construct the Message:** Based on the records of which files were changed, construct a summary message.
-    - **Commit Changes:**
-        - If any files were changed (**Product Definition**, **Tech Stack**, or **Product Guidelines**), you MUST stage them and commit them.
-        - **Commit Message:** `docs(conductor): Synchronize docs for track '<track_description>'`
-    - **Example (if Product Definition was changed, but others were not):**
-        > "Documentation synchronization is complete.
-        > - **Changes made to Product Definition:** The user-facing description of the product was updated to include the new feature.
-        > - **No changes needed for Tech Stack:** The technology stack was not affected.
-        > - **No changes needed for Product Guidelines:** Core product guidelines remain unchanged."
-    - **Example (if no files were changed):**
-        > "Documentation synchronization is complete. No updates were necessary for project documents based on the completed track."
+6.  **Informe final:** Anuncia la finalización del proceso de sincronización y proporciona un resumen de las acciones realizadas.
+    - **Construir el mensaje:** Basándote en el registro de qué archivos cambiaron, construye un mensaje resumen.
+    - **Confirmar cambios (Commit):**
+        - Si se modificó algún archivo (**Product Definition**, **Tech Stack** o **Product Guidelines**), DEBES hacer stage y commit de ellos.
+        - **Mensaje de commit:** `docs(conductor): Synchronize docs for track '<track_description>'`
+    - **Ejemplo (si Product Definition cambió, pero los demás no):**
+        > "La sincronización de la documentación ha finalizado.
+        > - **Cambios realizados en Product Definition:** Se actualizó la descripción del producto para incluir la nueva funcionalidad.
+        > - **No se necesitaron cambios en Tech Stack:** El stack tecnológico no se vio afectado.
+        > - **No se necesitaron cambios en Product Guidelines:** Las directrices principales del producto permanecen sin cambios."
+    - **Ejemplo (si no cambió ningún archivo):**
+        > "La sincronización de la documentación ha finalizado. No fueron necesarias actualizaciones en los documentos del proyecto para el track completado."
 
 ---
 
-## 5.0 TRACK CLEANUP
-**PROTOCOL: Offer to archive or delete the completed track.**
+## 5.0 LIMPIEZA DE TRACK
+**PROTOCOLO: Ofrece archivar o eliminar el track completado.**
 
-1.  **Execution Trigger:** This protocol MUST only be executed after the current track has been successfully implemented and the `SYNCHRONIZE PROJECT DOCUMENTATION` step is complete.
+1.  **Disparador de ejecución:** Este protocolo SOLO debe ejecutarse después de que el track actual se haya implementado con éxito y se haya completado el paso `SYNCHRONIZE PROJECT DOCUMENTATION`.
 
-2.  **Ask for User Choice:** Immediately call the `ask_user` tool to prompt the user (do not repeat the question in the chat):
+2.  **Pedir elección al usuario:** Llama inmediatamente a la herramienta `ask_user` para preguntar al usuario (no repitas la pregunta en el chat):
     - **questions:**
-        - **header:** "Track Cleanup"
-        - **question:** "Track '<track_description>' is now complete. What would you like to do?"
+        - **header:** "Limpieza"
+        - **question:** "El track '<track_description>' ya está completo. ¿Qué te gustaría hacer?"
         - **type:** "choice"
         - **multiSelect:** false
         - **options:**
-            - Label: "Review", Description: "Run the review command to verify changes before finalizing."
-            - Label: "Archive", Description: "Move the track's folder to `conductor/archive/` and remove it from the tracks file."
-            - Label: "Delete", Description: "Permanently delete the track's folder and remove it from the tracks file."
-            - Label: "Skip", Description: "Do nothing and leave it in the tracks file."
+            - Label: "Revisar", Description: "Ejecutar el comando de revisión para verificar los cambios antes de finalizar."
+            - Label: "Archivar", Description: "Mover la carpeta del track a `conductor/archive/` y quitarlo del archivo de tracks."
+            - Label: "Eliminar", Description: "Eliminar permanentemente la carpeta del track y quitarlo del archivo de tracks."
+            - Label: "Omitir", Description: "No hacer nada y dejarlo en el archivo de tracks."
 
-3.  **Handle User Response:**
-    *   **If user chooses "Review":**
-        *   Announce: "Please run `/conductor:review` to verify your changes. You will be able to archive or delete the track after the review."
-    *   **If user chooses "Archive":**
-        i.   **Create Archive Directory:** Check for the existence of `conductor/archive/`. If it does not exist, create it.
-        ii.  **Archive Track Folder:** Move the track's folder from its current location (resolved via the **Tracks Directory**) to `conductor/archive/<track_id>`.
-        iii. **Remove from Tracks File:** Read the content of the **Tracks Registry** file, remove the entire section for the completed track (the part that starts with `---` and contains the track description), and write the modified content back to the file.
-        iv.  **Commit Changes:** Stage the **Tracks Registry** file and `conductor/archive/`. Commit with the message `chore(conductor): Archive track '<track_description>'`.
-        v.   **Announce Success:** Announce: "Track '<track_description>' has been successfully archived."
-    *   **If user chooses "Delete":**
-        i. **CRITICAL WARNING:** Before proceeding, immediately call the `ask_user` tool to ask for final confirmation (do not repeat the warning in the chat):
+3.  **Gestionar respuesta del usuario:**
+    *   **Si el usuario elige "Revisar":**
+        *   Anuncia: "Por favor, ejecuta `/conductor:review` para verificar tus cambios. Podrás archivar o eliminar el track después de la revisión."
+    *   **Si el usuario elige "Archivar":**
+        i.   **Crear directorio de archivo:** Comprueba si existe `conductor/archive/`. Si no existe, créalo.
+        ii.  **Archivar carpeta del track:** Mueve la carpeta del track desde su ubicación actual (resuelta mediante el **Tracks Directory**) a `conductor/archive/<track_id>`.
+        iii. **Eliminar del archivo de tracks:** Lee el contenido del archivo **Tracks Registry**, elimina la sección completa del track completado (la parte que empieza por `---` y contiene la descripción del track) y guarda el contenido modificado en el archivo.
+        iv.  **Confirmar cambios (Commit):** Haz stage del archivo **Tracks Registry** y de `conductor/archive/`. Haz commit con el mensaje `chore(conductor): Archive track '<track_description>'`.
+        v.   **Anunciar éxito:** Anuncia: "El track '<track_description>' se ha archivado correctamente."
+    *   **Si el usuario elige "Eliminar":**
+        i. **ADVERTENCIA CRÍTICA:** Antes de continuar, llama inmediatamente a la herramienta `ask_user` para pedir confirmación final (no repitas la advertencia en el chat):
             - **questions:**
-                - **header:** "Confirm"
-                - **question:** "WARNING: This will permanently delete the track folder and all its contents. This action cannot be undone. Are you sure?"
+                - **header:** "Confirmar"
+                - **question:** "ADVERTENCIA: Esto eliminará permanentemente la carpeta del track y todo su contenido. Esta acción no se puede deshacer. ¿Estás seguro?"
                 - **type:** "yesno"
-        ii. **Handle Confirmation:**
-            - **If 'yes'**:
-                a. **Delete Track Folder:** Resolve the **Tracks Directory** and permanently delete the track's folder from `<Tracks Directory>/<track_id>`.
-                b. **Remove from Tracks File:** Read the content of the **Tracks Registry** file, remove the entire section for the completed track, and write the modified content back to the file.
-                c. **Commit Changes:** Stage the **Tracks Registry** file and the deletion of the track directory. Commit with the message `chore(conductor): Delete track '<track_description>'`.
-                d. **Announce Success:** Announce: "Track '<track_description>' has been permanently deleted."
-            - **If 'no'**:
-                a. **Announce Cancellation:** Announce: "Deletion cancelled. The track has not been changed."
-    *   **If user chooses "Skip":**
-        *   Announce: "Okay, the completed track will remain in your tracks file for now."
+        ii. **Gestionar confirmación:**
+            - **Si 'yes'**:
+                a. **Eliminar carpeta del track:** Resuelve el **Tracks Directory** y elimina permanentemente la carpeta del track en `<Tracks Directory>/<track_id>`.
+                b. **Eliminar del archivo de tracks:** Lee el contenido del archivo **Tracks Registry**, elimina la sección completa del track completado y guarda el contenido modificado en el archivo.
+                c. **Confirmar cambios (Commit):** Haz stage del archivo **Tracks Registry** y del borrado del directorio del track. Haz commit con el mensaje `chore(conductor): Delete track '<track_description>'`.
+                d. **Anunciar éxito:** Anuncia: "El track '<track_description>' se ha eliminado permanentemente."
+            - **Si 'no'**:
+                a. **Anunciar cancelación:** Anuncia: "Eliminación cancelada. El track no ha sido modificado."
+    *   **Si el usuario elige "Omitir":**
+        *   Anuncia: "De acuerdo, el track completado permanecerá en tu archivo de tracks por ahora."
 """

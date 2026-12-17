@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin";
 import * as fs from "fs";
 import * as path from "path";
 import ImplementPrompt from "./prompts/conductor/implement.json" with { type: "json" };
+import ImplementsWithAgentsPrompt from "./prompts/conductor/implements-with-agents.json" with { type: "json" };
 import NewTrackPrompt from "./prompts/conductor/newTrack.json" with { type: "json" };
 import RevertPrompt from "./prompts/conductor/revert.json" with { type: "json" };
 import ReviewPrompt from "./prompts/conductor/review.json" with { type: "json" };
@@ -58,6 +59,24 @@ export const MyPlugin = Plugin.define({
           const { fileHierarchy, setupOccurred } = getConductorEnvironment(directory);
           return (
             ImplementPrompt.prompt +
+            `
+            Environment Details: 
+              - Directory: ${directory}
+              - Conductor Setup: ${setupOccurred}
+              - Current Conductor Files (Location: ${directory}/conductor)
+                  File Tree:
+                    ${fileHierarchy}
+          `
+          );
+        },
+      },
+      {
+        name: "conductor:implements-with-agents",
+        description: ImplementsWithAgentsPrompt.description,
+        buildTemplate: () => {
+          const { fileHierarchy, setupOccurred } = getConductorEnvironment(directory);
+          return (
+            ImplementsWithAgentsPrompt.prompt +
             `
             Environment Details: 
               - Directory: ${directory}
