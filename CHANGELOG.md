@@ -1,3 +1,10 @@
+# [1.34.0](https://github.com/gabicasas/opencode-conductor/compare/v1.33.1...v1.34.0) (2026-12-17)
+
+
+### Features
+
+* translate implement prompt to Spanish and add conductor:implements-with-agents ([349bd63](https://github.com/gabicasas/opencode-conductor/commit/349bd6337aa8460b86a7a8976e96da3549b93eb8))
+
 ## [1.33.1](https://github.com/gabicasas/opencode-conductor/compare/v1.33.0...v1.33.1) (2026-12-17)
 
 
