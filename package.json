@@ -1,9 +1,9 @@
 {
-  "name": "opencode-conductor-plugin",
+  "name": "@gabicasas/opencode-conductor",
   "version": "1.32.0",
-  "description": "Conductor plugin for OpenCode",
+  "description": "Conductor plugin for OpenCode v2",
   "type": "module",
-  "repository": "derekbar90/opencode-conductor",
+  "repository": "gabicasas/opencode-conductor",
   "keywords": [
     "opencode",
     "plugin",
@@ -14,9 +14,9 @@
   "author": "Derek Barrera",
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://github.com/derekbar90/opencode-conductor/issues"
+    "url": "https://github.com/gabicasas/opencode-conductor/issues"
   },
-  "homepage": "https://github.com/derekbar90/opencode-conductor#readme",
+  "homepage": "https://github.com/gabicasas/opencode-conductor#readme",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
@@ -53,9 +53,10 @@
   },
   "release": {
     "branches": [
-      "main"
+      "main",
+      "opencode-v2"
     ],
-    "repositoryUrl": "https://github.com/derekbar90/opencode-conductor",
+    "repositoryUrl": "https://github.com/gabicasas/opencode-conductor",
     "plugins": [
       "@semantic-release/commit-analyzer",
       "@semantic-release/release-notes-generator",
